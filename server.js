@@ -1,11 +1,7 @@
-import fs from 'fs'
-import path from 'path'
-import { fileURLToPath } from 'url'
-import Fastify from 'fastify'
-import middie from '@fastify/middie'
-import { createServer as createViteServer } from 'vite'
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const fs = require('fs')
+const path = require('path')
+const Fastify = require('fastify')
+const middie = require('@fastify/middie')
 
 async function createServer() {
   const fastify = Fastify({
@@ -15,29 +11,28 @@ async function createServer() {
   // Register middie plugin
   await fastify.register(middie)
 
-  const vite = await createViteServer({
-    server: { middlewareMode: true },
-    appType: 'custom'
+  // Serve static files from dist/client
+  fastify.use('/dist', (req, res, next) => {
+    const filePath = path.join(__dirname, 'dist/client', req.url)
+    if (fs.existsSync(filePath)) {
+      res.sendFile(filePath)
+    } else {
+      next()
+    }
   })
-
-  // Use Vite middleware
-  fastify.use(vite.middlewares)
 
   fastify.get('*', async (request, reply) => {
     const url = request.url
 
     try {
-      // Read index.html
+      // Read built index.html
       let template = fs.readFileSync(
-        path.resolve(__dirname, 'index.html'),
+        path.resolve(__dirname, 'dist/client/index.html'),
         'utf-8'
       )
 
-      // Apply Vite HTML transforms
-      template = await vite.transformIndexHtml(url, template)
-
       // Load server entry
-      const { render } = await vite.ssrLoadModule('/src/entry-server.js')
+      const { render } = require('./dist/server/entry-server.cjs')
 
       // Render app HTML
       const appHtml = await render()
@@ -48,7 +43,6 @@ async function createServer() {
       // Send rendered HTML
       return reply.type('text/html').send(html)
     } catch (e) {
-      vite.ssrFixStacktrace(e)
       console.error(e.stack)
       return reply.status(500).send(e.stack)
     }
