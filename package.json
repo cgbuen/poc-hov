@@ -11,8 +11,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "vue": "3.5.12",
-    "fastify": "5.4.0"
+    "@fastify/middie": "^9.0.3",
+    "fastify": "5.4.0",
+    "vue": "3.5.12"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.0.0",

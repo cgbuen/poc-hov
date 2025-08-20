@@ -2,6 +2,7 @@ import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import Fastify from 'fastify'
+import middie from '@fastify/middie'
 import { createServer as createViteServer } from 'vite'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -11,26 +12,16 @@ async function createServer() {
     logger: true
   })
 
+  // Register middie plugin
+  await fastify.register(middie)
+
   const vite = await createViteServer({
     server: { middlewareMode: true },
     appType: 'custom'
   })
 
-  // Register Vite middleware as a plugin
-  await fastify.register(async (fastify, options) => {
-    fastify.addHook('onRequest', async (request, reply) => {
-      // Handle Vite middleware
-      return new Promise((resolve, reject) => {
-        vite.middlewares(request.raw, reply.raw, (err) => {
-          if (err) {
-            reject(err)
-          } else {
-            resolve()
-          }
-        })
-      })
-    })
-  })
+  // Use Vite middleware
+  fastify.use(vite.middlewares)
 
   fastify.get('*', async (request, reply) => {
     const url = request.url
