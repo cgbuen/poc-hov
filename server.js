@@ -11,13 +11,30 @@ async function createServer() {
   // Register middie plugin
   await fastify.register(middie)
 
-  // Serve static files from dist/client
-  fastify.use('/dist', (req, res, next) => {
-    const filePath = path.join(__dirname, 'dist/client', req.url)
-    if (fs.existsSync(filePath)) {
-      res.sendFile(filePath)
-    } else {
-      next()
+  // Serve static files (JS, CSS, etc.) before the catch-all route
+  fastify.addHook('preHandler', async (request, reply) => {
+    const url = request.url
+    
+    // Check if this is a request for a static file
+    if (url.match(/\.(js|css|map|ico|png|jpg|jpeg|gif|svg|woff|woff2|ttf|eot)$/)) {
+      const filePath = path.join(__dirname, 'dist/client', url)
+      if (fs.existsSync(filePath)) {
+        const content = fs.readFileSync(filePath)
+        const ext = path.extname(url).toLowerCase()
+        
+        let contentType = 'text/plain'
+        if (ext === '.js') contentType = 'application/javascript'
+        else if (ext === '.css') contentType = 'text/css'
+        else if (ext === '.html') contentType = 'text/html'
+        else if (ext === '.json') contentType = 'application/json'
+        else if (ext === '.png') contentType = 'image/png'
+        else if (ext === '.jpg' || ext === '.jpeg') contentType = 'image/jpeg'
+        else if (ext === '.gif') contentType = 'image/gif'
+        else if (ext === '.svg') contentType = 'image/svg+xml'
+        
+        reply.type(contentType).send(content)
+        return
+      }
     }
   })
 
